@@ -20,6 +20,7 @@ find_package(rclcpp_components REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(mavros_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(urdf REQUIRED)
 find_package(kdl_parser REQUIRED)
@@ -47,6 +48,7 @@ ament_target_dependencies(crane_control
   sensor_msgs
   geometry_msgs
   mavros_msgs
+  nav_msgs
   kdl_parser
 )
 

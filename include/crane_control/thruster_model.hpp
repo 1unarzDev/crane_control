@@ -2,11 +2,10 @@
 #define CRANE_CONTROL_THRUSTER_MODEL_HPP
 
 #include <string>
-#include <algorithm>
 #include <vector>
 #include <Eigen/Core>
+#include <Eigen/Geometry>
 #include <urdf/model.h>
-#include <geometry_msgs/msg/wrench_stamped.hpp>
 
 namespace crane_control
 {
@@ -15,8 +14,8 @@ struct Thruster
 {
     std::string joint_name;
     std::string link_name;
-    Eigen::Vector3d axis;
-    Eigen::Vector3d position;
+    Eigen::Vector3d axis;     // Unit vector
+    Eigen::Vector3d position; // meters (body frame)
 };
 
 class ThrusterModel
@@ -24,42 +23,54 @@ class ThrusterModel
 public:
     ThrusterModel() = default;
 
-    // Load from URDF XML string
-    bool loadURDF(const std::string &urdf_xml, const std::string &base_link="base_link");
+    bool loadURDF(
+        const std::string& urdf_xml,
+        const std::string& base_link = "base_link");
 
-    // Return the thrusters
+    // Geometry
     const std::vector<Thruster>& getThrusters() const { return thrusters_; }
 
-private:
+    // Inertial properties
+    double mass() const { return mass_; }
+    const Eigen::Matrix3d& inertia() const { return inertia_; }
 
+    // 2D planar velocity → wrench [fx, fy, tz]
+    Eigen::Vector3d wrenchFromTwist2D(
+        const Eigen::Vector3d& v_des,
+        const Eigen::Vector3d& v_cur) const;
+
+    // 3D velocity → wrench [fx, fy, fz, tx, ty, tz]
+    Eigen::VectorXd wrenchFromTwist3D(
+        const Eigen::VectorXd& v_des,
+        const Eigen::VectorXd& v_cur) const;
+
+    // Optional damping configuration
+    void setLinearDamping(const Eigen::Vector3d& d) { linear_damping_2d_ = d; }
+    void setAngularDamping(double d) { angular_damping_z_ = d; }
+
+    void setLinearDamping3D(const Eigen::Vector3d& d) { linear_damping_3d_ = d; }
+    void setAngularDamping3D(const Eigen::Vector3d& d) { angular_damping_3d_ = d; }
+
+private:
+    bool loadInertialFromURDF(
+        const urdf::Model& model,
+        const std::string& base_link);
+
+private:
     std::vector<Thruster> thrusters_;
+
+    // Rigid-body properties
+    double mass_{0.0};
+    Eigen::Matrix3d inertia_{Eigen::Matrix3d::Zero()};
+
+    // Damping (very important in water)
+    Eigen::Vector3d linear_damping_2d_{Eigen::Vector3d::Zero()};
+    double angular_damping_z_{0.0};
+
+    Eigen::Vector3d linear_damping_3d_{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d angular_damping_3d_{Eigen::Vector3d::Zero()};
 };
 
-// struct ThrusterLink
-// {
-//   std::string frame;
-//   std::string joint;
-//   Eigen::Vector3d axis;
-//
-//   explicit ThrusterLink(const std::string &frame, const std::string &joint, double x, double y, double z) 
-//       : frame{frame}, joint{joint}, axis{x,y,z} { }
-//
-//   void write(geometry_msgs::msg::WrenchStamped &wrench, double f) const
-//   {
-//     wrench.header.frame_id = frame;
-//     wrench.wrench.force.x = -f*axis(0);
-//     wrench.wrench.force.y = -f*axis(1);
-//     wrench.wrench.force.z = -f*axis(2);
-//   }
-//
-//   std::string topicName() const
-//   {
-//     auto name{this->frame};
-//     std::replace(name.begin(), name.end(), '/', '_');
-//     return name + "_wrench";
-//   }
-// };
-
-}
+} // namespace crane_control
 
 #endif

@@ -51,4 +51,56 @@ bool ThrusterModel::loadURDF(const std::string &urdf_xml, const std::string &bas
     return !thrusters_.empty();
 }
 
+bool ThrusterModel::loadInertialFromURDF(
+    const urdf::Model& model,
+    const std::string& base_link)
+{
+    auto link = model.getLink(base_link);
+    if (!link || !link->inertial)
+        return false;
+
+    mass_ = link->inertial->mass;
+
+    inertia_ <<
+        link->inertial->ixx, link->inertial->ixy, link->inertial->ixz,
+        link->inertial->ixy, link->inertial->iyy, link->inertial->iyz,
+        link->inertial->ixz, link->inertial->iyz, link->inertial->izz;
+
+    return true;
+}
+
+Eigen::Vector3d ThrusterModel::wrenchFromTwist2D(
+    const Eigen::Vector3d& v_des,
+    const Eigen::Vector3d& v_cur) const
+{
+    Eigen::Vector3d v_err = v_des - v_cur;
+
+    Eigen::Vector3d wrench;
+    wrench.x() = mass_ * v_err.x() - linear_damping_2d_.x() * v_cur.x();
+    wrench.y() = mass_ * v_err.y() - linear_damping_2d_.y() * v_cur.y();
+    wrench.z() = inertia_(2,2) * v_err.z() - angular_damping_z_ * v_cur.z();
+
+    return wrench;
+}
+
+Eigen::VectorXd ThrusterModel::wrenchFromTwist3D(
+    const Eigen::VectorXd& v_des,
+    const Eigen::VectorXd& v_cur) const
+{
+    Eigen::VectorXd wrench(6);
+    Eigen::Vector3d v_err_lin = v_des.head<3>() - v_cur.head<3>();
+    Eigen::Vector3d v_err_ang = v_des.tail<3>() - v_cur.tail<3>();
+
+    // Linear forces
+    wrench.head<3>() =
+        mass_ * v_err_lin - linear_damping_3d_.cwiseProduct(v_cur.head<3>());
+
+    // Angular torques
+    wrench.tail<3>() =
+        inertia_ * v_err_ang
+        - angular_damping_3d_.cwiseProduct(v_cur.tail<3>());
+
+    return wrench;
+}
+
 }
