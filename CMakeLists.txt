@@ -25,6 +25,7 @@ find_package(tf2_ros REQUIRED)
 find_package(urdf REQUIRED)
 find_package(kdl_parser REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(yaml-cpp REQUIRED)
 
 # Thruster manager library / component
 add_library(crane_control SHARED
@@ -51,6 +52,8 @@ ament_target_dependencies(crane_control
   nav_msgs
   kdl_parser
 )
+
+target_link_libraries(${PROJECT_NAME} yaml-cpp)
 
 # Register component node
 rclcpp_components_register_node(crane_control

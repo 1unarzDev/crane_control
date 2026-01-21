@@ -18,7 +18,7 @@ namespace crane_control
 class ThrusterManager : public rclcpp::Node
 {
 public:
-    ThrusterManager();
+    explicit ThrusterManager(const rclcpp::NodeOptions & options);
 
     void setAllocationMode(AllocationMode mode) { mode_ = mode; }
 

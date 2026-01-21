@@ -9,10 +9,10 @@
 namespace crane_control
 {
 
-bool ThrusterModel::loadURDF(const std::string &urdf_xml, const std::string &base_link)
+bool ThrusterModel::loadURDF(const std::string &urdf_path, const std::string &base_link)
 {
     urdf::Model model;
-    if (!model.initString(urdf_xml)) {
+    if (!model.initFile(urdf_path)) {
         RCLCPP_ERROR(rclcpp::get_logger("ThrusterModel"), "Failed to parse URDF");
         return false;
     }
