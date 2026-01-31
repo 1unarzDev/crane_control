@@ -4,11 +4,6 @@
 namespace crane_control
 {
 
-const std::vector<Thruster> ThrusterAllocator::getThrusters() const
-{
-    return thrusters_;
-}
-
 Eigen::MatrixXd ThrusterAllocator::pseudoInverse(
     const Eigen::MatrixXd& A,
     double tolerance = 1e-6)

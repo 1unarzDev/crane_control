@@ -29,21 +29,56 @@ bool ThrusterModel::loadURDF(const std::string &urdf_path, const std::string &ba
         if (joint->type != urdf::Joint::REVOLUTE && joint->type != urdf::Joint::CONTINUOUS)
             continue;
 
-        // position of joint in base link
         KDL::Chain chain;
-        if (!tree.getChain(base_link, joint->child_link_name, chain))
+        if (!tree.getChain(base_link, joint->parent_link_name, chain))
             continue;
-
+        
         KDL::ChainFkSolverPos_recursive solver(chain);
         KDL::JntArray q(chain.getNrOfJoints());
-        KDL::Frame frame;
-        solver.JntToCart(q, frame);
-
+        KDL::Frame frame_parent;
+        solver.JntToCart(q, frame_parent);
+        
+        // Convert rotations
+        Eigen::Matrix3d R_base_parent;
+        for (int i = 0; i < 3; ++i)
+          for (int j = 0; j < 3; ++j)
+            R_base_parent(i,j) = frame_parent.M(i,j);
+        
+        // Joint origin rotation
+        const auto &rot = joint->parent_to_joint_origin_transform.rotation;
+        Eigen::Quaterniond q_joint_origin(rot.w, rot.x, rot.y, rot.z);
+        Eigen::Matrix3d R_joint_origin = q_joint_origin.toRotationMatrix();
+        
+        // Base → Joint
+        Eigen::Matrix3d R_base_joint = R_base_parent * R_joint_origin;
+        
+        Eigen::Vector3d axis_joint(joint->axis.x,
+                                   joint->axis.y,
+                                   joint->axis.z);
+        
+        Eigen::Vector3d axis_base = R_base_joint * axis_joint;
+        axis_base.normalize();
+        
+        // Position
+        Eigen::Vector3d p_parent(frame_parent.p[0],
+                                 frame_parent.p[1],
+                                 frame_parent.p[2]);
+        
+        Eigen::Vector3d p_joint_origin(
+            joint->parent_to_joint_origin_transform.position.x,
+            joint->parent_to_joint_origin_transform.position.y,
+            joint->parent_to_joint_origin_transform.position.z
+        );
+        
+        Eigen::Vector3d position_base = p_parent + R_base_parent * p_joint_origin;
+        
         Thruster t;
         t.joint_name = joint->name;
         t.link_name = joint->child_link_name;
-        t.axis = Eigen::Vector3d(joint->axis.x, joint->axis.y, joint->axis.z);
-        t.position = Eigen::Vector3d(frame.p[0], frame.p[1], frame.p[2]);
+        t.axis = axis_base;
+        t.position = position_base;
+        
+        // std::cout << t.axis << '\n' << t.position << '\n';
 
         thrusters_.push_back(t);
     }

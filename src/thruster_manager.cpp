@@ -15,7 +15,7 @@ ThrusterManager::ThrusterManager(const rclcpp::NodeOptions & options)
         RCLCPP_ERROR(this->get_logger(), "Failed to load URDF");
         throw std::runtime_error("Failed to load URDF");
     }
-
+    
     allocator_.setThrusters(model_.getThrusters());
 
     loadThrustPWMMaps();
@@ -48,7 +48,7 @@ void ThrusterManager::loadThrustPWMMaps()
     );
 
     YAML::Node config = YAML::LoadFile(yaml_path);
-    const auto& thrusters = allocator_.getThrusters();
+    const auto& thrusters = model_.getThrusters();
 
     thrust_to_pwm_.resize(thrusters.size());
     min_thrust_.resize(thrusters.size());

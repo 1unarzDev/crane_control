@@ -26,14 +26,11 @@ public:
     ThrusterAllocator() = default;
     void setThrusters(const std::vector<Thruster>& thrusters) { thrusters_ = thrusters; }
 
-
     std::vector<double> allocate(
         const Eigen::VectorXd& desired,
         AllocationMode mode,
         const std::vector<double>& min_thrusts,
         const std::vector<double>& max_thrusts) const;
-    
-    const std::vector<Thruster> getThrusters() const; 
 
 private:
     std::vector<Thruster> thrusters_;
