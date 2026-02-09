@@ -35,10 +35,6 @@ public:
 private:
     std::vector<Thruster> thrusters_;
 
-    static Eigen::MatrixXd pseudoInverse(
-        const Eigen::MatrixXd& A,
-        double tolerance);
-
 };
 
 }

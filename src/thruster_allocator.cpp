@@ -4,22 +4,6 @@
 namespace crane_control
 {
 
-Eigen::MatrixXd ThrusterAllocator::pseudoInverse(
-    const Eigen::MatrixXd& A,
-    double tolerance = 1e-6)
-{
-    Eigen::JacobiSVD<Eigen::MatrixXd> svd(
-        A, Eigen::ComputeThinU | Eigen::ComputeThinV);
-
-    const auto& S = svd.singularValues();
-    Eigen::VectorXd S_inv = S;
-
-    for (int i = 0; i < S.size(); ++i)
-        S_inv(i) = (S(i) > tolerance) ? 1.0 / S(i) : 0.0;
-
-    return svd.matrixV() * S_inv.asDiagonal() * svd.matrixU().transpose();
-}
-
 std::vector<double> ThrusterAllocator::allocate(
     const Eigen::VectorXd& desired,
     AllocationMode mode,
@@ -40,7 +24,8 @@ std::vector<double> ThrusterAllocator::allocate(
             const auto& t = thrusters_[i];
             B(0, i) = t.axis.x();
             B(1, i) = t.axis.y();
-            B(2, i) = t.position.x() * t.axis.y() - t.position.y() * t.axis.x();
+            B(2, i) = t.position.x() * t.axis.y()
+                    - t.position.y() * t.axis.x();
         }
     }
     else // WRENCH_3D
@@ -49,30 +34,45 @@ std::vector<double> ThrusterAllocator::allocate(
         for (size_t i = 0; i < n; ++i)
         {
             const auto& t = thrusters_[i];
-            const Eigen::Vector3d& a = t.axis;
-            const Eigen::Vector3d& r = t.position;
-
-            // Force
-            B.block<3,1>(0, i) = a;
-            // Torque = r × F
-            B.block<3,1>(3, i) = r.cross(a);
+            B.block<3,1>(0, i) = t.axis;
+            B.block<3,1>(3, i) = t.position.cross(t.axis);
         }
     }
 
-    // Moore–Penrose pseudoinverse
-    Eigen::MatrixXd B_pinv = pseudoInverse(B);
+    constexpr double lambda = 1e-4;   // thrust regularization
+    constexpr int max_iters = 100;
+    constexpr double tol = 1e-6;
 
-    // Least-squares solution (best effort)
-    Eigen::VectorXd thrusts = B_pinv * desired;
+    Eigen::MatrixXd H = B.transpose() * B
+                      + lambda * Eigen::MatrixXd::Identity(n, n);
+    Eigen::VectorXd f = -B.transpose() * desired;
 
-    std::vector<double> result(n);
-    for (size_t i = 0; i < n; ++i)
+    // Initial guess: zero thrust
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(n);
+
+    // Precompute a conservative step size
+    double alpha = 1.0 / H.norm();
+
+    // Projected gradient descent
+    for (int k = 0; k < max_iters; ++k)
     {
-        result[i] = std::max(min_thrusts[i],
-                    std::min(thrusts(i), max_thrusts[i]));
+        Eigen::VectorXd grad = H * u + f;
+        Eigen::VectorXd u_next = u - alpha * grad;
+
+        // Projection onto box constraints
+        for (size_t i = 0; i < n; ++i)
+        {
+            u_next(i) = std::max(min_thrusts[i],
+                        std::min(u_next(i), max_thrusts[i]));
+        }
+
+        if ((u_next - u).norm() < tol)
+            break;
+
+        u = u_next;
     }
 
-    return result;
+    return std::vector<double>(u.data(), u.data() + u.size());
 }
 
 }

@@ -26,6 +26,7 @@ find_package(urdf REQUIRED)
 find_package(kdl_parser REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(yaml-cpp REQUIRED)
+find_package(realtime_tools REQUIRED)
 
 # Thruster manager library / component
 add_library(crane_control SHARED
@@ -51,6 +52,8 @@ ament_target_dependencies(crane_control
   mavros_msgs
   nav_msgs
   kdl_parser
+  rcl_interfaces
+  realtime_tools
 )
 
 target_link_libraries(${PROJECT_NAME} yaml-cpp)
